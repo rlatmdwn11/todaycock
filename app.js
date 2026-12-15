@@ -820,7 +820,7 @@ $('toggleLockBtn').addEventListener('click',()=>{setScheduleLocked(!scheduleLock
 
 function calcFinalStats(){
   const stats={};
-  state.players.forEach(p=>stats[p.id]={id:p.id,name:p.name,team:p.team,games:0,wins:0,losses:0,draws:0,partners:{},opponents:{}});
+  state.players.forEach(p=>stats[p.id]={id:p.id,name:p.name,team:p.team,games:0,wins:0,losses:0,draws:0,pointDiff:0,partners:{},opponents:{}});
   let team1Wins=0,team2Wins=0,draws=0,team1Points=0,team2Points=0;
 
   state.schedule.forEach(r=>r.matches.forEach(m=>{
@@ -836,13 +836,15 @@ function calcFinalStats(){
     if(m.score1===''||m.score2==='')return;
     const a=Number(m.score1),b=Number(m.score2);
     team1Points+=a;team2Points+=b;
+    m.team1.forEach(p=>{if(stats[p.id])stats[p.id].pointDiff+=a-b;});
+    m.team2.forEach(p=>{if(stats[p.id])stats[p.id].pointDiff+=b-a;});
     if(a>b){team1Wins++;m.team1.forEach(p=>stats[p.id].wins++);m.team2.forEach(p=>stats[p.id].losses++)}
     else if(b>a){team2Wins++;m.team2.forEach(p=>stats[p.id].wins++);m.team1.forEach(p=>stats[p.id].losses++)}
     else{draws++;[...m.team1,...m.team2].forEach(p=>stats[p.id].draws++)}
   }));
 
   const players=Object.values(stats).map(s=>({...s,rate:s.games?Math.round(s.wins/s.games*100):0}));
-  const mvp=[...players].sort((a,b)=>b.wins-a.wins||b.rate-a.rate||b.games-a.games)[0]||null;
+  const mvp=[...players].filter(p=>p.wins+p.losses+p.draws>0).sort((a,b)=>b.wins-a.wins||b.rate-a.rate||b.pointDiff-a.pointDiff||b.games-a.games||String(a.id).localeCompare(String(b.id)))[0]||null;
   const bestRate=[...players].filter(p=>p.games>0).sort((a,b)=>b.rate-a.rate||b.games-a.games)[0]||null;
   const mostGames=[...players].sort((a,b)=>b.games-a.games||b.wins-a.wins)[0]||null;
 
@@ -862,7 +864,7 @@ function renderFinalResult(){
       <div class="result-team"><span>${esc(sideLabel(2))}</span><strong>${s.team2Wins}</strong><small>득점 ${s.team2Points}</small></div>
     </div>
     <div class="award-grid">
-      <div class="award-card"><span>🏅 MVP</span><strong>${esc(s.mvp?.name||'-')}</strong><small>${s.mvp?s.mvp.wins+'승 '+s.mvp.losses+'패':'기록 없음'}</small></div>
+      <div class="award-card"><span>🏅 MVP</span><strong>${esc(s.mvp?.name||'-')}</strong><small>${s.mvp?s.mvp.wins+'승 '+s.mvp.losses+'패 · 득실차 '+(s.mvp.pointDiff>0?'+':'')+s.mvp.pointDiff:'기록 없음'}</small></div>
       <div class="award-card"><span>⭐ 최고 승률</span><strong>${esc(s.bestRate?.name||'-')}</strong><small>${s.bestRate?s.bestRate.rate+'%':'기록 없음'}</small></div>
       <div class="award-card"><span>🔥 최다 출전</span><strong>${esc(s.mostGames?.name||'-')}</strong><small>${s.mostGames?s.mostGames.games+'경기':'기록 없음'}</small></div>
     </div>`;
