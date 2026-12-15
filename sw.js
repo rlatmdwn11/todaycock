@@ -1,4 +1,4 @@
-const CACHE='todaycock-shell-20261215-mvp2';
+const CACHE='todaycock-shell-20261215-grade-ratio';
 self.addEventListener('install',event=>{self.skipWaiting();});
 self.addEventListener('activate',event=>{event.waitUntil(Promise.all([caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('todaycock-')&&k!==CACHE).map(k=>caches.delete(k)))),self.clients.claim()]));});
 self.addEventListener('fetch',event=>{
