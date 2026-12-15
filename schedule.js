@@ -94,7 +94,7 @@ window.TodayCockSchedule = (() => {
       if(randomMode)return Math.random();
       const [a,b]=pair;
       let score=Math.random()*.03;
-      if(settings.balanceGames!==false)score+=((games[a.id]||0)+(games[b.id]||0))*3;
+      if(settings.balanceGames!==false)score+=((games[a.id]||0)+(games[b.id]||0))*300;
       if(settings.minimizePartners!==false)score+=(partners[pkey(a,b)]||0)*8;
       if(settings.balanceGrade!==false){
         const ca=(partnerGrades[a.id]&&partnerGrades[a.id][b.grade])||0;
@@ -267,14 +267,20 @@ window.TodayCockSchedule = (() => {
         if(y)y.opponents[p.id]=(y.opponents[p.id]||0)+1;
       }
     }
-    let score=mismatched*100000;
+    let score=settings.balanceGrade!==false?mismatched*100000:0;
     const expectedMatches=Math.min(settings.targetGames||settings.courts*settings.rounds,settings.courts*settings.rounds);
     score+=Math.max(0,expectedMatches-schedule.reduce((n,r)=>n+r.matches.length,0))*10000000;
     const values=[...counts.values()];
     const targets=settings.balanceGrade!==false?gradeTargets(players,settings):null;
     if(targets)for(const p of players){const c=counts.get(p.id),ratios=targets.get(p.id);if(!Object.keys(ratios).length)continue;for(const g of new Set([...Object.keys(ratios),...Object.keys(c.combinations)])){score+=((c.combinations[g]||0)-c.games*(ratios[g]||0))**2*1800;}}
     const average=values.reduce((sum,c)=>sum+c.games,0)/Math.max(1,values.length);
-    for(const c of values)score+=Math.pow(c.games-average,2)*5000;
+    if(settings.balanceGames!==false){
+      const low=Math.floor(average),high=Math.ceil(average);
+      for(const c of values){
+        score+=Math.pow(c.games-average,2)*5000;
+        score+=(Math.max(0,low-c.games)+Math.max(0,c.games-high))*100000000;
+      }
+    }
     if(settings.balanceGrade!==false){
       // Compare players of the SAME grade, ensuring AA/AB and BB/AB
       // participation is distributed evenly among those players.
