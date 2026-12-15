@@ -388,6 +388,27 @@ function renderCurrentRound(){
     saveState();renderSchedule();renderOverview();renderStats();renderFinalResult();syncLiveRoom();
   }));
 }
+$('resetScoresBtn')?.addEventListener('click',async()=>{
+  if(!state.schedule.length||coAdminResetting)return;
+  if(!confirm('모든 라운드의 입력 점수를 초기화할까요? 선수 명단과 대진표는 유지됩니다.'))return;
+  coAdminResetting=true;
+  const btn=$('resetScoresBtn');btn.disabled=true;
+  clearTimeout(liveSyncTimer);
+  try{
+    state.schedule.forEach(r=>r.matches.forEach(m=>{m.score1='';m.score2='';}));
+    state.currentRoundIndex=0;
+    saveState();renderCurrentRound();renderSchedule();renderOverview();renderStats();renderFinalResult();
+    const code=localStorage.getItem(LIVE_ROOM_KEY);
+    if(code){
+      await ensureShareIdentity();
+      await TodayCockFirebase.roomRef(code).update({...livePayload(true),coAdminEdits:null});
+    }
+    toast('전체 경기 점수를 초기화했습니다.');
+  }catch(error){
+    console.error(error);
+    toast('초기화 중 오류가 발생했습니다. 공유 연결과 점수를 확인해주세요.');
+  }finally{coAdminResetting=false;btn.disabled=false;}
+});
 $('prevRoundBtn').addEventListener('click',()=>{if(state.currentRoundIndex>0){state.currentRoundIndex--;saveState();renderCurrentRound();syncLiveRoom()}});
 $('nextRoundBtn').addEventListener('click',()=>{if(state.currentRoundIndex<state.schedule.length-1){state.currentRoundIndex++;saveState();renderCurrentRound();syncLiveRoom()}});
 
