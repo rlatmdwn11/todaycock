@@ -428,18 +428,20 @@ function renderStats(){
   if(!state.schedule.length){$('statsCard').classList.add('hidden');return}
   $('statsCard').classList.remove('hidden');
   const stats={};let t1w=0,t2w=0,draws=0;
-  state.players.forEach(p=>stats[p.id]={name:p.name,team:p.team,games:0,wins:0,losses:0,draws:0});
+  state.players.forEach(p=>stats[p.id]={name:p.name,team:p.team,games:0,wins:0,losses:0,draws:0,pointDiff:0});
   state.schedule.forEach(r=>r.matches.forEach(m=>{
     [...m.team1,...m.team2].forEach(p=>{if(stats[p.id])stats[p.id].games++});
     if(m.score1===''||m.score2==='')return;
     const a=Number(m.score1),b=Number(m.score2);
+    m.team1.forEach(p=>{if(stats[p.id])stats[p.id].pointDiff+=a-b;});
+    m.team2.forEach(p=>{if(stats[p.id])stats[p.id].pointDiff+=b-a;});
     if(a>b){t1w++;m.team1.forEach(p=>stats[p.id].wins++);m.team2.forEach(p=>stats[p.id].losses++)}
     else if(b>a){t2w++;m.team2.forEach(p=>stats[p.id].wins++);m.team1.forEach(p=>stats[p.id].losses++)}
     else{draws++;[...m.team1,...m.team2].forEach(p=>stats[p.id].draws++)}
   }));
   const teamMode=['team','fixed'].includes(state.settings.mode);
   $('teamScoreboard').innerHTML=teamMode?`<div class="team-scoreboard"><div class="team-score"><span>${esc(sideLabel(1))}</span><strong>${t1w}승</strong></div><b>VS</b><div class="team-score"><span>${esc(sideLabel(2))}</span><strong>${t2w}승</strong></div></div>`:'';
-  const table=(title,rows)=>`<div class="team-stats-block"><h4>${esc(title)}</h4><div class="table-wrap"><table><thead><tr><th>선수</th><th>경기</th><th>승</th><th>패</th><th>무</th><th>승률</th></tr></thead><tbody>${rows.map(s=>`<tr><td>${esc(s.name)}</td><td>${s.games}</td><td>${s.wins}</td><td>${s.losses}</td><td>${s.draws}</td><td>${s.games?Math.round(s.wins/s.games*100):0}%</td></tr>`).join('')}</tbody></table></div></div>`;
+  const table=(title,rows)=>`<div class="team-stats-block"><h4>${esc(title)}</h4><div class="table-wrap"><table><thead><tr><th>선수</th><th>경기</th><th>승</th><th>패</th><th>무</th><th>승률</th><th>득실차</th></tr></thead><tbody>${rows.map(s=>`<tr><td>${esc(s.name)}</td><td>${s.games}</td><td>${s.wins}</td><td>${s.losses}</td><td>${s.draws}</td><td>${s.games?Math.round(s.wins/s.games*100):0}%</td><td>${s.pointDiff>0?'+':''}${s.pointDiff}</td></tr>`).join('')}</tbody></table></div></div>`;
   const all=Object.values(stats).sort((a,b)=>b.games-a.games||b.wins-a.wins);
   if(teamMode){
     $('statsTableWrap').innerHTML=`<div class="team-stats-grid">${table(sideLabel(1),all.filter(s=>s.team==='팀1'))}${table(sideLabel(2),all.filter(s=>s.team==='팀2'))}</div>`;
