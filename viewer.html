@@ -144,7 +144,7 @@ function calculateLiveAwards(rounds){
   for(const round of rounds)for(const match of round.matches||[]){
     for(const player of [...(match.team1||[]),...(match.team2||[])]){
       const id=String(player.id??player.name);
-      if(!byId.has(id))byId.set(id,{id,name:player.name,games:0,wins:0,losses:0,draws:0});
+      if(!byId.has(id))byId.set(id,{id,name:player.name,games:0,wins:0,losses:0,draws:0,pointDiff:0});
       byId.get(id).games++;
     }
   }
@@ -155,6 +155,7 @@ function calculateLiveAwards(rounds){
       for(const player of players){
         const stat=byId.get(String(player.id??player.name));
         if(!stat)continue;
+        stat.pointDiff+=side===1?a-b:b-a;
         if(a===b)stat.draws++;
         else if((a>b&&side===1)||(b>a&&side===2))stat.wins++;
         else stat.losses++;
@@ -163,7 +164,7 @@ function calculateLiveAwards(rounds){
   }
   const players=[...byId.values()].map(p=>({...p,rate:p.games?Math.round(p.wins/p.games*100):0}));
   return {
-    mvp:[...players].sort((a,b)=>b.wins-a.wins||b.rate-a.rate||b.games-a.games)[0]||null,
+    mvp:[...players].filter(p=>p.wins+p.losses+p.draws>0).sort((a,b)=>b.wins-a.wins||b.rate-a.rate||b.pointDiff-a.pointDiff||b.games-a.games||String(a.id).localeCompare(String(b.id)))[0]||null,
     bestRate:[...players].filter(p=>p.games>0).sort((a,b)=>b.rate-a.rate||b.games-a.games)[0]||null,
     mostGames:[...players].sort((a,b)=>b.games-a.games||b.wins-a.wins)[0]||null
   };
@@ -218,7 +219,7 @@ function renderRoom(data){
   $('viewerResultCard').classList.toggle('hidden',!stats);
   if(stats){
     const completed=Number(data.progress?.completed||0),total=Number(data.progress?.total||0);
-    $('viewerResultSummary').innerHTML=`<p class="help">${completed} / ${total}경기 완료${completed<total?' · 진행 중인 집계':''}</p><div class="award-grid"><div class="award-card"><span>🏅 MVP</span><strong>${esc(stats.mvp?.name||'-')}</strong><small>${esc(stats.mvp?stats.mvp.wins+'승 '+stats.mvp.losses+'패':'기록 없음')}</small></div><div class="award-card"><span>⭐ 최고 승률</span><strong>${esc(stats.bestRate?.name||'-')}</strong><small>${esc(stats.bestRate?stats.bestRate.rate+'%':'기록 없음')}</small></div><div class="award-card"><span>🔥 최다 출전</span><strong>${esc(stats.mostGames?.name||'-')}</strong><small>${esc(stats.mostGames?stats.mostGames.games+'경기':'기록 없음')}</small></div></div>`;
+    $('viewerResultSummary').innerHTML=`<p class="help">${completed} / ${total}경기 완료${completed<total?' · 진행 중인 집계':''}</p><div class="award-grid"><div class="award-card"><span>🏅 MVP</span><strong>${esc(stats.mvp?.name||'-')}</strong><small>${esc(stats.mvp?stats.mvp.wins+'승 '+stats.mvp.losses+'패'+(Number.isFinite(stats.mvp.pointDiff)?' · 득실차 '+(stats.mvp.pointDiff>0?'+':'')+stats.mvp.pointDiff:''):'기록 없음')}</small></div><div class="award-card"><span>⭐ 최고 승률</span><strong>${esc(stats.bestRate?.name||'-')}</strong><small>${esc(stats.bestRate?stats.bestRate.rate+'%':'기록 없음')}</small></div><div class="award-card"><span>🔥 최다 출전</span><strong>${esc(stats.mostGames?.name||'-')}</strong><small>${esc(stats.mostGames?stats.mostGames.games+'경기':'기록 없음')}</small></div></div>`;
   }
   const progress=data.progress||{};
   const scoreboard=data.scoreboard||{};
