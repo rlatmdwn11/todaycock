@@ -40,10 +40,29 @@ window.TodayCockSchedule = (() => {
     return candidates[0]?.pair||null;
   }
 
+  // Partner-grade targets use eligible partners, excluding self and
+  // compositions that cannot form two disjoint legal pairs.
+  function gradeTargets(players,settings){
+    const result=new Map();
+    for(const p of players){
+      const weights={};
+      for(const q of players){
+        if(p.id===q.id||!validPair(p,q,settings.matchType))continue;
+        const rest=players.filter(x=>x.id!==p.id&&x.id!==q.id);
+        const possible=rest.some(x=>rest.some(y=>x.id!==y.id&&x.grade===p.grade&&y.grade===q.grade&&validPair(x,y,settings.matchType)));
+        if(possible)weights[q.grade]=(weights[q.grade]||0)+1;
+      }
+      const sum=Object.values(weights).reduce((a,b)=>a+b,0);
+      result.set(p.id,Object.fromEntries(Object.entries(weights).map(([g,n])=>[g,n/sum])));
+    }
+    return result;
+  }
+
   function createInternal(players, settings, randomMode){
     const games={},partners={},opponents={},encounters={},partnerGrades={};
     players.forEach(p=>{games[p.id]=0;partnerGrades[p.id]={};});
     const schedule=[]; let made=0;
+    const targets=!randomMode&&settings.balanceGrade!==false?gradeTargets(players,settings):null;
     const target=settings.targetGames || settings.courts*settings.rounds;
     const byId=new Map(players.map(p=>[p.id,p]));
     const fixed=(settings.partialPairs||[])
@@ -80,7 +99,13 @@ window.TodayCockSchedule = (() => {
       if(settings.balanceGrade!==false){
         const ca=(partnerGrades[a.id]&&partnerGrades[a.id][b.grade])||0;
         const cb=(partnerGrades[b.id]&&partnerGrades[b.id][a.grade])||0;
-        score+=(ca+cb)*5;
+        if(targets){
+          for(const [p,q,c] of [[a,b,ca],[b,a,cb]]){
+            const ratio=targets.get(p.id)?.[q.grade]||0;
+            const expected=((games[p.id]||0)+1)*ratio;
+            score+=((c+1-expected)**2-(c-expected)**2)*65;
+          }
+        }else score+=(ca+cb)*5;
       }
       return score;
     }
@@ -236,14 +261,18 @@ window.TodayCockSchedule = (() => {
         c.combinations[q.grade]=(c.combinations[q.grade]||0)+1;
         c.partners[q.id]=(c.partners[q.id]||0)+1;
       }
-      for(const pair of [[...a,...b]])for(let i=0;i<pair.length;i++)for(let j=i+1;j<pair.length;j++){
-        const x=counts.get(pair[i].id),y=counts.get(pair[j].id);
-        if(x)x.opponents[pair[j].id]=(x.opponents[pair[j].id]||0)+1;
-        if(y)y.opponents[pair[i].id]=(y.opponents[pair[i].id]||0)+1;
+      for(const p of a)for(const q of b){
+        const x=counts.get(p.id),y=counts.get(q.id);
+        if(x)x.opponents[q.id]=(x.opponents[q.id]||0)+1;
+        if(y)y.opponents[p.id]=(y.opponents[p.id]||0)+1;
       }
     }
     let score=mismatched*100000;
+    const expectedMatches=Math.min(settings.targetGames||settings.courts*settings.rounds,settings.courts*settings.rounds);
+    score+=Math.max(0,expectedMatches-schedule.reduce((n,r)=>n+r.matches.length,0))*10000000;
     const values=[...counts.values()];
+    const targets=settings.balanceGrade!==false?gradeTargets(players,settings):null;
+    if(targets)for(const p of players){const c=counts.get(p.id),ratios=targets.get(p.id);if(!Object.keys(ratios).length)continue;for(const g of new Set([...Object.keys(ratios),...Object.keys(c.combinations)])){score+=((c.combinations[g]||0)-c.games*(ratios[g]||0))**2*1800;}}
     const average=values.reduce((sum,c)=>sum+c.games,0)/Math.max(1,values.length);
     for(const c of values)score+=Math.pow(c.games-average,2)*5000;
     if(settings.balanceGrade!==false){
